@@ -4,71 +4,189 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Инвентарь</title>
-
-  <!-- Библиотека Telegram для мини-приложений -->
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
 
   <style>
     body {
       margin: 0;
       font-family: -apple-system, system-ui, sans-serif;
-      /* Цвета берутся из темы Telegram пользователя (светлая/тёмная) */
       background: var(--tg-theme-bg-color, #ffffff);
       color: var(--tg-theme-text-color, #000000);
     }
-    .container {
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 24px;
-      padding: 20px;
-      box-sizing: border-box;
-    }
-    h1 { margin: 0; font-size: 24px; }
-    #greeting { margin: 0; opacity: 0.7; }
-    #add-btn {
-      font-size: 18px;
-      padding: 14px 40px;
+    .container { padding: 20px; max-width: 500px; margin: 0 auto; }
+    h1 { margin: 0 0 4px; font-size: 24px; }
+    #greeting { margin: 0 0 20px; opacity: 0.7; }
+    button {
+      font-size: 16px;
+      padding: 12px 24px;
       border: none;
       border-radius: 12px;
       cursor: pointer;
       background: var(--tg-theme-button-color, #2481cc);
       color: var(--tg-theme-button-text-color, #ffffff);
     }
+    button.secondary {
+      background: var(--tg-theme-secondary-bg-color, #eeeeee);
+      color: var(--tg-theme-text-color, #000000);
+    }
+    #add-btn { width: 100%; }
+
+    /* Форма */
+    #form-screen { display: none; }
+    label { display: block; margin: 14px 0 6px; font-size: 14px; opacity: 0.8; }
+    input, select {
+      width: 100%;
+      box-sizing: border-box;
+      font-size: 16px;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(128, 128, 128, 0.4);
+      background: var(--tg-theme-secondary-bg-color, #f5f5f5);
+      color: var(--tg-theme-text-color, #000000);
+    }
+    .form-buttons { display: flex; gap: 10px; margin-top: 20px; }
+    .form-buttons button { flex: 1; }
+
+    /* Список */
+    #list { margin-top: 24px; padding: 0; list-style: none; }
+    #list li {
+      padding: 12px 14px;
+      margin-bottom: 8px;
+      border-radius: 10px;
+      background: var(--tg-theme-secondary-bg-color, #f5f5f5);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .item-name { font-weight: 600; }
+    .item-meta { font-size: 13px; opacity: 0.7; margin-top: 2px; }
+    .item-qty { font-size: 18px; font-weight: 600; }
+    #empty { opacity: 0.6; text-align: center; margin-top: 24px; }
   </style>
 </head>
 <body>
   <div class="container">
-    <h1>Инвентарь</h1>
-    <p id="greeting"></p>
-    <button id="add-btn">Добавить</button>
+
+    <!-- Главный экран -->
+    <div id="main-screen">
+      <h1>Инвентарь</h1>
+      <p id="greeting"></p>
+      <button id="add-btn">Добавить</button>
+      <p id="empty">Пока ничего не добавлено</p>
+      <ul id="list"></ul>
+    </div>
+
+    <!-- Экран формы -->
+    <div id="form-screen">
+      <h1>Новая позиция</h1>
+
+      <label for="name">Название</label>
+      <input id="name" type="text" placeholder="Например: Стул банкетный">
+
+      <label for="qty">Количество</label>
+      <input id="qty" type="number" min="1" value="1" inputmode="numeric">
+
+      <label for="category">Категория</label>
+      <select id="category">
+        <option>Мебель</option>
+        <option>Декор</option>
+        <option>Свет</option>
+        <option>Текстиль</option>
+        <option>Посуда</option>
+        <option>Техника</option>
+        <option>Другое</option>
+      </select>
+
+      <div class="form-buttons">
+        <button id="cancel-btn" class="secondary">Отмена</button>
+        <button id="save-btn">Сохранить</button>
+      </div>
+    </div>
+
   </div>
 
   <script>
-    // Подключаемся к Telegram (в обычном браузере тоже не сломается)
     const tg = window.Telegram && window.Telegram.WebApp;
-    if (tg) {
-      tg.ready();   // сообщаем Telegram, что страница загрузилась
-      tg.expand();  // раскрываем на весь экран
+    if (tg) { tg.ready(); tg.expand(); }
+
+    // Показать сообщение (в Telegram и в обычном браузере)
+    function notify(text) {
+      if (tg && tg.initData) { tg.showAlert(text); } else { alert(text); }
     }
 
-    // Приветствие по имени, если открыто внутри Telegram
+    // Приветствие
     const user = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
     document.getElementById("greeting").textContent =
       user ? "Привет, " + user.first_name + "!" : "Открыто в браузере";
 
-    // Нажатие на кнопку
-    document.getElementById("add-btn").addEventListener("click", () => {
-  const text = "Здесь будет форма добавления позиции";
-  // initData заполнено только когда страница открыта внутри Telegram
-  if (tg && tg.initData) {
-    tg.showAlert(text);
-  } else {
-    alert(text);
-  }
-});
+    // Список позиций (пока хранится только в памяти страницы)
+    const items = [];
+
+    const mainScreen = document.getElementById("main-screen");
+    const formScreen = document.getElementById("form-screen");
+    const nameInput = document.getElementById("name");
+    const qtyInput = document.getElementById("qty");
+    const categoryInput = document.getElementById("category");
+
+    function showForm() {
+      nameInput.value = "";
+      qtyInput.value = 1;
+      mainScreen.style.display = "none";
+      formScreen.style.display = "block";
+      nameInput.focus();
+    }
+
+    function showMain() {
+      formScreen.style.display = "none";
+      mainScreen.style.display = "block";
+    }
+
+    function renderList() {
+      const list = document.getElementById("list");
+      list.innerHTML = "";
+      document.getElementById("empty").style.display =
+        items.length ? "none" : "block";
+
+      items.forEach((item) => {
+        const li = document.createElement("li");
+
+        const left = document.createElement("div");
+        const nameEl = document.createElement("div");
+        nameEl.className = "item-name";
+        nameEl.textContent = item.name;      // textContent безопаснее, чем innerHTML
+        const metaEl = document.createElement("div");
+        metaEl.className = "item-meta";
+        metaEl.textContent = item.category;
+        left.appendChild(nameEl);
+        left.appendChild(metaEl);
+
+        const qtyEl = document.createElement("div");
+        qtyEl.className = "item-qty";
+        qtyEl.textContent = item.qty + " шт.";
+
+        li.appendChild(left);
+        li.appendChild(qtyEl);
+        list.appendChild(li);
+      });
+    }
+
+    function saveItem() {
+      const name = nameInput.value.trim();
+      const qty = parseInt(qtyInput.value, 10);
+
+      if (!name) { notify("Введите название"); return; }
+      if (!qty || qty < 1) { notify("Количество должно быть не меньше 1"); return; }
+
+      items.push({ name: name, qty: qty, category: categoryInput.value });
+      renderList();
+      showMain();
+    }
+
+    document.getElementById("add-btn").addEventListener("click", showForm);
+    document.getElementById("cancel-btn").addEventListener("click", showMain);
+    document.getElementById("save-btn").addEventListener("click", saveItem);
+
+    renderList();
   </script>
 </body>
 </html>
