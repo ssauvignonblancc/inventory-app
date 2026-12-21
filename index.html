@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Инвентарь</title>
+
+  <!-- Библиотека Telegram для мини-приложений -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+  <style>
+    body {
+      margin: 0;
+      font-family: -apple-system, system-ui, sans-serif;
+      /* Цвета берутся из темы Telegram пользователя (светлая/тёмная) */
+      background: var(--tg-theme-bg-color, #ffffff);
+      color: var(--tg-theme-text-color, #000000);
+    }
+    .container {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 24px;
+      padding: 20px;
+      box-sizing: border-box;
+    }
+    h1 { margin: 0; font-size: 24px; }
+    #greeting { margin: 0; opacity: 0.7; }
+    #add-btn {
+      font-size: 18px;
+      padding: 14px 40px;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      background: var(--tg-theme-button-color, #2481cc);
+      color: var(--tg-theme-button-text-color, #ffffff);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Инвентарь</h1>
+    <p id="greeting"></p>
+    <button id="add-btn">Добавить</button>
+  </div>
+
+  <script>
+    // Подключаемся к Telegram (в обычном браузере тоже не сломается)
+    const tg = window.Telegram && window.Telegram.WebApp;
+    if (tg) {
+      tg.ready();   // сообщаем Telegram, что страница загрузилась
+      tg.expand();  // раскрываем на весь экран
+    }
+
+    // Приветствие по имени, если открыто внутри Telegram
+    const user = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
+    document.getElementById("greeting").textContent =
+      user ? "Привет, " + user.first_name + "!" : "Открыто в браузере";
+
+    // Нажатие на кнопку
+    document.getElementById("add-btn").addEventListener("click", () => {
+  const text = "Здесь будет форма добавления позиции";
+  // initData заполнено только когда страница открыта внутри Telegram
+  if (tg && tg.initData) {
+    tg.showAlert(text);
+  } else {
+    alert(text);
+  }
+});
+  </script>
+</body>
+</html>
